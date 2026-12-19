@@ -1,0 +1,52 @@
+syntax = "proto3";
+
+package banquito.saludcrediticia;
+
+option java_multiple_files = true;
+option java_package = "com.grupob.banquito.saludcrediticia.grpc";
+
+service SaludCrediticiaGrpc {
+  rpc EjecutarEtapaCierre (PeticionEjecutarEtapaCierre) returns (RespuestaEjecutarEtapaCierre);
+  rpc ListarClasificacionCartera (PeticionListarClasificacionCartera) returns (RespuestaListarClasificacionCartera);
+}
+
+message PeticionEjecutarEtapaCierre {
+  string etapa = 1;
+  string fecha = 2;
+}
+
+message RespuestaEjecutarEtapaCierre {
+  string etapa = 1;
+  string fecha = 2;
+  int32 operaciones_procesadas = 3;
+  string mora_reconocida = 4;
+  string mora_cuentas_orden = 5;
+  repeated CambioClasificacion cambios = 6;
+}
+
+message CambioClasificacion {
+  int32 id_operacion = 1;
+  string numero_operacion = 2;
+  string estado_anterior = 3;
+  string estado_nuevo = 4;
+  int32 dias_mora = 5;
+  string saldo_capital = 6;
+}
+
+message PeticionListarClasificacionCartera {
+  string fecha = 1;
+}
+
+message RespuestaListarClasificacionCartera {
+  repeated OperacionClasificada operaciones = 1;
+}
+
+message OperacionClasificada {
+  int32 id_operacion = 1;
+  string numero_operacion = 2;
+  string estado_cartera = 3;
+  string codigo_tramo = 4;
+  int32 dias_mora = 5;
+  string saldo_capital = 6;
+  string porcentaje_provision = 7;
+}

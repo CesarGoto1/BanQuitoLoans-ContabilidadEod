@@ -1,0 +1,6 @@
+[
+  {"idOperacion": 1, "numeroOperacion": "OP-2026-000001", "estadoCartera": "POR_VENCER", "codigoTramo": "TRAMO_1", "diasMora": 0, "saldoCapital": 10000.00, "porcentajeProvision": 0.0100},
+  {"idOperacion": 2, "numeroOperacion": "OP-2026-000002", "estadoCartera": "VENCIDA", "codigoTramo": "TRAMO_2", "diasMora": 15, "saldoCapital": 10000.00, "porcentajeProvision": 0.0500},
+  {"idOperacion": 3, "numeroOperacion": "OP-2026-000003", "estadoCartera": "EN_LITIGIO", "codigoTramo": "TRAMO_4", "diasMora": 100, "saldoCapital": 5000.00, "porcentajeProvision": 0.6000},
+  {"idOperacion": 4, "numeroOperacion": "OP-2026-000004", "estadoCartera": "VENCIDA", "codigoTramo": "TRAMO_3", "diasMora": 45, "saldoCapital": 3333.33, "porcentajeProvision": 0.2500}
+]

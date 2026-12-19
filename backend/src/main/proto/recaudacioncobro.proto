@@ -1,0 +1,25 @@
+syntax = "proto3";
+
+package banquito.recaudacioncobro;
+
+option java_multiple_files = true;
+option java_package = "com.grupob.banquito.recaudacioncobro.grpc";
+
+service RecaudacionCobroGrpc {
+  rpc EjecutarEtapaCierre (PeticionEjecutarEtapaCierre) returns (RespuestaEjecutarEtapaCierre);
+}
+
+message PeticionEjecutarEtapaCierre {
+  string etapa = 1;
+  string fecha = 2;
+}
+
+message RespuestaEjecutarEtapaCierre {
+  string etapa = 1;
+  string fecha = 2;
+  int32 archivos_procesados = 3;
+  int32 registros_procesados = 4;
+  int32 pagos_aplicados = 5;
+  string monto_aplicado = 6;
+  string monto_rechazado = 7;
+}

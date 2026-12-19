@@ -1,0 +1,54 @@
+### Fecha de negocio vigente
+GET http://localhost:8106/api/fecha-negocio
+X-Identificacion: 1799999901
+X-Rol: ANALISTA
+
+### Ejecutar (o reintentar) el cierre de la fecha de negocio vigente
+POST http://localhost:8106/api/analista/cierres-dia
+X-Identificacion: 1799999901
+X-Rol: ANALISTA
+
+### Bitácora del cierre de un día (inicio, fin, duración y resultado de cada etapa)
+GET http://localhost:8106/api/analista/cierres-dia/2026-10-31
+X-Identificacion: 1799999901
+X-Rol: ANALISTA
+
+### Cierres de día (paginado, del más reciente al más antiguo)
+GET http://localhost:8106/api/analista/cierres-dia?page=0&size=10
+X-Identificacion: 1799999901
+X-Rol: ANALISTA
+
+### Asientos contables de un día
+GET http://localhost:8106/api/analista/asientos?fecha=2026-10-31
+X-Identificacion: 1799999901
+X-Rol: ANALISTA
+
+### Asientos de un tipo
+GET http://localhost:8106/api/analista/asientos?fecha=2026-10-31&tipo=DEVENGO
+X-Identificacion: 1799999901
+X-Rol: ANALISTA
+
+### Detalle de un asiento con sus líneas
+GET http://localhost:8106/api/analista/asientos/1
+X-Identificacion: 1799999901
+X-Rol: ANALISTA
+
+### Cuadre del día: débitos = créditos por cuenta (RF-19)
+GET http://localhost:8106/api/analista/cuadre?fecha=2026-10-31
+X-Identificacion: 1799999901
+X-Rol: ANALISTA
+
+### Plan de cuentas
+GET http://localhost:8106/api/analista/cuentas-contables?size=20
+X-Identificacion: 1799999901
+X-Rol: ANALISTA
+
+### Provisiones del día
+GET http://localhost:8106/api/analista/provisiones?fecha=2026-10-31
+X-Identificacion: 1799999901
+X-Rol: ANALISTA
+
+### Un cliente no puede ejecutar el cierre (403)
+POST http://localhost:8106/api/analista/cierres-dia
+X-Identificacion: 1721001400
+X-Rol: CLIENTE
