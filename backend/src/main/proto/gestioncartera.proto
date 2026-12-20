@@ -15,6 +15,9 @@ service GestionCarteraGrpc {
   rpc CambiarEstadoOperacion (PeticionCambiarEstadoOperacion) returns (RespuestaCambiarEstadoOperacion);
   rpc EjecutarEtapaCierre (PeticionEjecutarEtapaCierre) returns (RespuestaEjecutarEtapaCierre);
   rpc ObtenerCorteCartera (PeticionObtenerCorteCartera) returns (RespuestaObtenerCorteCartera);
+  rpc ListarOperacionesVigentes (PeticionListarOperacionesVigentes) returns (RespuestaListarOperacionesVigentes);
+  rpc ReestructurarOperacion (PeticionReestructurarOperacion) returns (RespuestaObtenerSaldoOperacion);
+  rpc RefinanciarOperacion (PeticionRefinanciarOperacion) returns (RespuestaObtenerSaldoOperacion);
 }
 
 message PeticionObtenerSaldoOperacion {
@@ -38,6 +41,7 @@ message Operacion {
   string fecha_desembolso = 10;
   string sistema_amortizacion = 11;
   int32 plazo_meses = 12;
+  int32 id_solicitud = 13;
 }
 
 message PeticionListarCuotasPorCobrar {
@@ -168,4 +172,25 @@ message CorteCartera {
   string estado_cartera = 1;
   int32 operaciones = 2;
   string saldo_capital = 3;
+}
+
+message PeticionListarOperacionesVigentes {
+}
+
+message RespuestaListarOperacionesVigentes {
+  repeated Operacion operaciones = 1;
+}
+
+message PeticionReestructurarOperacion {
+  int32 id_operacion = 1;
+  int32 plazo_restante = 2;
+  int32 gracia_meses = 3;
+  string motivo = 4;
+  string fecha = 5;
+}
+
+message PeticionRefinanciarOperacion {
+  int32 id_operacion = 1;
+  int32 plazo_meses = 2;
+  string fecha = 3;
 }

@@ -1,0 +1,58 @@
+syntax = "proto3";
+
+package banquito.recaudacion;
+
+option java_multiple_files = true;
+option java_package = "com.grupob.banquito.recaudacion.grpc";
+
+service RecaudacionGrpc {
+  rpc ProcesarRecaudacionDia (PeticionFechaNegocio) returns (RespuestaRecaudacionDia);
+  rpc EjecutarDebitoPreventivo (PeticionFechaNegocio) returns (RespuestaDebitoPreventivo);
+  rpc ConsultarEfectividadCobro (PeticionPeriodoCobro) returns (RespuestaEfectividadCobro);
+}
+
+message PeticionFechaNegocio {
+  string fecha_negocio = 1;
+}
+
+message RespuestaRecaudacionDia {
+  string nombre_archivo = 1;
+  string estado = 2;
+  string codigo_error = 3;
+  int32 aceptados = 4;
+  int32 rechazados = 5;
+  int32 duplicados = 6;
+  string monto_total = 7;
+}
+
+message RespuestaDebitoPreventivo {
+  string fecha_negocio = 1;
+  int32 ordenes_creadas = 2;
+  int32 completadas = 3;
+  int32 parciales = 4;
+  int32 sin_fondos = 5;
+  int32 en_conciliacion = 6;
+  int32 fallidas = 7;
+  string monto_solicitado = 8;
+  string monto_cobrado = 9;
+}
+
+message PeticionPeriodoCobro {
+  string fecha_desde = 1;
+  string fecha_hasta = 2;
+}
+
+message RespuestaEfectividadCobro {
+  string fecha_desde = 1;
+  string fecha_hasta = 2;
+  int32 ordenes_debito = 3;
+  int32 ordenes_completadas = 4;
+  int32 ordenes_parciales = 5;
+  int32 ordenes_sin_fondos = 6;
+  int32 ordenes_fallidas = 7;
+  string monto_exigible_debito = 8;
+  string monto_cobrado_debito = 9;
+  int32 registros_recaudacion = 10;
+  int32 registros_aceptados = 11;
+  string monto_recaudacion = 12;
+}
