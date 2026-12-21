@@ -120,7 +120,7 @@ public class SaludCrediticiaGrpcClient implements ConsultaSaludCrediticia {
                     .setIdOperacion(idOperacion)
                     .setDiasMora(diasMora)
                     .setCapitalVencido(capitalVencido.toPlainString())
-                    .setTasaNominal(operacion.getTasaNominal())
+                    .setTasaNominal(new BigDecimal(operacion.getTasaNominal()).movePointLeft(2).toPlainString())
                     .build());
         }
         if (entradas.isEmpty()) {

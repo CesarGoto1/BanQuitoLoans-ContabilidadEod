@@ -13,8 +13,11 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import org.springframework.data.domain.Page;
@@ -46,9 +49,19 @@ public class ProvisionServiceImpl implements ProvisionService {
         int operaciones = 0;
         BigDecimal provisionTotal = BigDecimal.ZERO;
         BigDecimal variacionTotal = BigDecimal.ZERO;
-        for (OperacionClasificada operacion : clasificacionCarteraService.listar(fecha, contexto.usuario())) {
+        List<OperacionClasificada> clasificadas = clasificacionCarteraService.listar(fecha, contexto.usuario());
+        Map<Integer, ProvisionCartera> anteriores = new HashMap<>();
+        for (ProvisionCartera previa : provisionCarteraRepository.listarUltimasAntesDe(fecha)) {
+            anteriores.put(previa.getIdOperacion(), previa);
+        }
+        Map<Integer, ProvisionCartera> delDia = new HashMap<>();
+        for (ProvisionCartera existente : provisionCarteraRepository.listarPorFecha(fecha)) {
+            delDia.put(existente.getIdOperacion(), existente);
+        }
+        List<ProvisionCartera> porGuardar = new ArrayList<>();
+        for (OperacionClasificada operacion : clasificadas) {
             procesadas.add(operacion.idOperacion());
-            Optional<ProvisionCartera> anterior = anterior(operacion.idOperacion(), fecha);
+            Optional<ProvisionCartera> anterior = Optional.ofNullable(anteriores.get(operacion.idOperacion()));
             boolean cancelada = operacion.estadoCartera() == EstadoCartera.CANCELADA;
             if (cancelada && anterior.map(ProvisionCartera::getProvision).orElse(BigDecimal.ZERO).signum() == 0) {
                 continue;
@@ -57,7 +70,7 @@ public class ProvisionServiceImpl implements ProvisionService {
             BigDecimal porcentaje = cancelada ? BigDecimal.ZERO : operacion.porcentajeProvision();
             BigDecimal provision = redondear(saldo.multiply(porcentaje));
             BigDecimal variacion = variacion(provision, anterior, operacion.estadoCartera() == EstadoCartera.CASTIGADA);
-            guardar(operacion.idOperacion(), fecha, saldo, porcentaje, provision, variacion, contexto.usuario());
+            porGuardar.add(preparar(delDia, operacion.idOperacion(), fecha, saldo, porcentaje, provision, variacion, contexto.usuario()));
             operaciones++;
             provisionTotal = provisionTotal.add(provision);
             variacionTotal = variacionTotal.add(variacion);
@@ -67,11 +80,12 @@ public class ProvisionServiceImpl implements ProvisionService {
                 continue;
             }
             BigDecimal variacion = variacion(BigDecimal.ZERO.setScale(2), Optional.of(previa), false);
-            guardar(previa.getIdOperacion(), fecha, BigDecimal.ZERO.setScale(2), BigDecimal.ZERO, BigDecimal.ZERO.setScale(2), variacion,
-                    contexto.usuario());
+            porGuardar.add(preparar(delDia, previa.getIdOperacion(), fecha, BigDecimal.ZERO.setScale(2), BigDecimal.ZERO,
+                    BigDecimal.ZERO.setScale(2), variacion, contexto.usuario()));
             operaciones++;
             variacionTotal = variacionTotal.add(variacion);
         }
+        provisionCarteraRepository.saveAll(porGuardar);
         Integer idAsiento = registrarAsiento(contexto, variacionTotal);
         return new ResultadoProvision(fecha, operaciones, provisionTotal, variacionTotal, idAsiento);
     }
@@ -80,10 +94,6 @@ public class ProvisionServiceImpl implements ProvisionService {
     @Transactional(readOnly = true)
     public Page<RespuestaProvision> listar(LocalDate fechaNegocio, Pageable paginacion) {
         return provisionCarteraRepository.findByFechaNegocio(fechaNegocio, paginacion).map(RespuestaProvision::desde);
-    }
-
-    private Optional<ProvisionCartera> anterior(Integer idOperacion, LocalDate fecha) {
-        return provisionCarteraRepository.findFirstByIdOperacionAndFechaNegocioLessThanOrderByFechaNegocioDesc(idOperacion, fecha);
     }
 
     private BigDecimal variacion(BigDecimal provision, Optional<ProvisionCartera> anterior, boolean castigada) {
@@ -95,16 +105,17 @@ public class ProvisionServiceImpl implements ProvisionService {
         return variacion;
     }
 
-    private void guardar(Integer idOperacion, LocalDate fecha, BigDecimal saldo, BigDecimal porcentaje, BigDecimal provision,
-            BigDecimal variacion, String usuario) {
+    private ProvisionCartera preparar(Map<Integer, ProvisionCartera> delDia, Integer idOperacion, LocalDate fecha, BigDecimal saldo,
+            BigDecimal porcentaje, BigDecimal provision, BigDecimal variacion, String usuario) {
         OffsetDateTime ahora = OffsetDateTime.now();
-        ProvisionCartera registro = provisionCarteraRepository.findByIdOperacionAndFechaNegocio(idOperacion, fecha).orElse(null);
+        ProvisionCartera registro = delDia.get(idOperacion);
         if (registro == null) {
             registro = new ProvisionCartera();
             registro.setIdOperacion(idOperacion);
             registro.setFechaNegocio(fecha);
             registro.setUsuarioCreacion(usuario);
             registro.setFechaCreacion(ahora);
+            delDia.put(idOperacion, registro);
         } else {
             registro.setUsuarioModificacion(usuario);
             registro.setFechaModificacion(ahora);
@@ -113,7 +124,7 @@ public class ProvisionServiceImpl implements ProvisionService {
         registro.setPorcentaje(porcentaje);
         registro.setProvision(provision);
         registro.setVariacion(variacion);
-        provisionCarteraRepository.save(registro);
+        return registro;
     }
 
     private Integer registrarAsiento(ContextoEtapa contexto, BigDecimal variacionTotal) {

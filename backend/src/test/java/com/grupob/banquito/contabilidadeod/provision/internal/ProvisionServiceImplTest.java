@@ -22,7 +22,6 @@ import com.grupob.banquito.contabilidadeod.salud.OperacionClasificada;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
-import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -43,9 +42,6 @@ class ProvisionServiceImplTest {
 
     @BeforeEach
     void preparar() {
-        when(provisionCarteraRepository.findFirstByIdOperacionAndFechaNegocioLessThanOrderByFechaNegocioDesc(any(), eq(FECHA)))
-                .thenReturn(Optional.empty());
-        when(provisionCarteraRepository.findByIdOperacionAndFechaNegocio(any(), eq(FECHA))).thenReturn(Optional.empty());
         when(provisionCarteraRepository.findByFechaNegocio(eq(FECHA.minusDays(1)), any())).thenReturn(Page.empty());
         when(asientoService.registrar(any(), anyString())).thenReturn(
                 new ResultadoAsiento(50, TipoAsiento.PROVISION, BigDecimal.ONE, BigDecimal.ONE, false));
@@ -145,7 +141,7 @@ class ProvisionServiceImplTest {
                 clasificada(1, EstadoCartera.POR_VENCER, "10000.00", "0.0100")));
         ProvisionCartera existente = provision(1, "10000.00", "0.0100", "100.00");
         existente.setIdProvisionCartera(99);
-        when(provisionCarteraRepository.findByIdOperacionAndFechaNegocio(1, FECHA)).thenReturn(Optional.of(existente));
+        when(provisionCarteraRepository.listarPorFecha(FECHA)).thenReturn(List.of(existente));
         provisionService.calcular(CONTEXTO);
         ProvisionCartera fila = filaGuardada();
         assertThat(fila.getIdProvisionCartera()).isEqualTo(99);
@@ -154,8 +150,8 @@ class ProvisionServiceImplTest {
     }
 
     private void anteriorDe(Integer idOperacion, String saldo, String porcentaje, String valor) {
-        when(provisionCarteraRepository.findFirstByIdOperacionAndFechaNegocioLessThanOrderByFechaNegocioDesc(idOperacion, FECHA))
-                .thenReturn(Optional.of(provision(idOperacion, saldo, porcentaje, valor)));
+        when(provisionCarteraRepository.listarUltimasAntesDe(FECHA))
+                .thenReturn(List.of(provision(idOperacion, saldo, porcentaje, valor)));
     }
 
     private AsientoNuevo asientoRegistrado() {
@@ -165,9 +161,10 @@ class ProvisionServiceImplTest {
     }
 
     private ProvisionCartera filaGuardada() {
-        ArgumentCaptor<ProvisionCartera> captor = ArgumentCaptor.forClass(ProvisionCartera.class);
-        verify(provisionCarteraRepository).save(captor.capture());
-        return captor.getValue();
+        ArgumentCaptor<List<ProvisionCartera>> captor = ArgumentCaptor.captor();
+        verify(provisionCarteraRepository).saveAll(captor.capture());
+        assertThat(captor.getValue()).hasSize(1);
+        return captor.getValue().getFirst();
     }
 
     private static OperacionClasificada clasificada(Integer idOperacion, EstadoCartera estado, String saldo, String porcentaje) {
