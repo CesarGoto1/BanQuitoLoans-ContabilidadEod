@@ -21,7 +21,7 @@ import org.springframework.stereotype.Component;
 @ConditionalOnProperty(name = "contabilidadeod.integracion.gestioncartera", havingValue = "grpc")
 public class GestionCarteraGrpcClient implements ConsultaGestionCartera {
 
-    private static final long PLAZO_SEGUNDOS = 60;
+    private static final long PLAZO_SEGUNDOS = 300;
     private static final Metadata.Key<String> CABECERA_IDENTIFICACION = Metadata.Key.of("x-identificacion", Metadata.ASCII_STRING_MARSHALLER);
     private static final Metadata.Key<String> CABECERA_ROL = Metadata.Key.of("x-rol", Metadata.ASCII_STRING_MARSHALLER);
 
