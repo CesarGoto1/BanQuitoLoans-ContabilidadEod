@@ -23,12 +23,12 @@ public class EtapaRecaudacion implements EjecutorEtapa {
     @Override
     public ResultadoEtapa ejecutar(ContextoEtapa contexto) {
         ResultadoRecaudacion resultado = consultaRecaudacionCobro.ejecutarRecaudacion(contexto.fecha(), contexto.usuario());
-        if (resultado.archivosProcesados() == 0) {
-            return new ResultadoEtapa("RecaudacionCobro", "Sin archivos de recaudación para la fecha " + contexto.fecha() + ".");
+        if (resultado.nombreArchivo().isBlank()) {
+            return new ResultadoEtapa("RecaudacionCobro", "Sin archivo de recaudación para la fecha " + contexto.fecha() + ".");
         }
-        return new ResultadoEtapa("RecaudacionCobro", "Archivos: " + resultado.archivosProcesados()
-                + "; registros: " + resultado.registrosProcesados() + "; pagos aplicados: " + resultado.pagosAplicados()
-                + "; monto aplicado USD " + resultado.montoAplicado().toPlainString()
-                + "; monto rechazado USD " + resultado.montoRechazado().toPlainString() + ".");
+        return new ResultadoEtapa("RecaudacionCobro", "Archivo " + resultado.nombreArchivo() + " (" + resultado.estado()
+                + (resultado.codigoError().isBlank() ? "" : ", " + resultado.codigoError()) + "); aceptados: " + resultado.aceptados()
+                + "; rechazados: " + resultado.rechazados() + "; duplicados: " + resultado.duplicados()
+                + "; monto del archivo USD " + resultado.montoTotal().toPlainString() + ".");
     }
 }

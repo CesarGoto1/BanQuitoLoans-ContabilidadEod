@@ -3,9 +3,11 @@ package com.grupob.banquito.contabilidadeod.recaudacion.internal;
 import java.math.BigDecimal;
 
 public record ResultadoRecaudacion(
-        int archivosProcesados,
-        int registrosProcesados,
-        int pagosAplicados,
-        BigDecimal montoAplicado,
-        BigDecimal montoRechazado) {
+        String nombreArchivo,
+        String estado,
+        String codigoError,
+        int aceptados,
+        int rechazados,
+        int duplicados,
+        BigDecimal montoTotal) {
 }

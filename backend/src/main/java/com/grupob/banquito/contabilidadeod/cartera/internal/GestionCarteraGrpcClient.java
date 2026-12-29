@@ -2,9 +2,12 @@ package com.grupob.banquito.contabilidadeod.cartera.internal;
 
 import com.grupob.banquito.contabilidadeod.cierre.EtapaNoDisponibleException;
 import com.grupob.banquito.contabilidadeod.cierre.TipoEtapa;
+import com.grupob.banquito.gestioncartera.grpc.ClasificacionFotografia;
 import com.grupob.banquito.gestioncartera.grpc.GestionCarteraGrpcGrpc;
 import com.grupob.banquito.gestioncartera.grpc.PeticionEjecutarEtapaCierre;
 import com.grupob.banquito.gestioncartera.grpc.PeticionObtenerCorteCartera;
+import com.grupob.banquito.gestioncartera.grpc.PeticionRegistrarFotografiaCartera;
+import com.grupob.banquito.gestioncartera.grpc.RespuestaRegistrarFotografiaCartera;
 import com.grupob.banquito.gestioncartera.grpc.RespuestaEjecutarEtapaCierre;
 import io.grpc.Metadata;
 import io.grpc.StatusRuntimeException;
@@ -53,6 +56,26 @@ public class GestionCarteraGrpcClient implements ConsultaGestionCartera {
                     .toList();
         } catch (StatusRuntimeException | NumberFormatException excepcion) {
             throw new EtapaNoDisponibleException("No se pudo obtener el corte de cartera: " + excepcion.getMessage());
+        }
+    }
+
+    @Override
+    public ResultadoFotografia registrarFotografia(LocalDate fecha, List<TramoFotografia> operaciones, String usuario) {
+        try {
+            RespuestaRegistrarFotografiaCartera respuesta = conUsuario(usuario).registrarFotografiaCartera(
+                    PeticionRegistrarFotografiaCartera.newBuilder()
+                            .setFechaCorte(fecha.toString())
+                            .addAllOperaciones(operaciones.stream()
+                                    .map(operacion -> ClasificacionFotografia.newBuilder()
+                                            .setIdOperacion(operacion.idOperacion())
+                                            .setCodigoTramo(operacion.codigoTramo())
+                                            .setValorProvision(operacion.valorProvision().toPlainString())
+                                            .build())
+                                    .toList())
+                            .build());
+            return new ResultadoFotografia(respuesta.getOperaciones(), respuesta.getRepetida());
+        } catch (StatusRuntimeException excepcion) {
+            throw new EtapaNoDisponibleException("Gestión de Cartera no registró la fotografía de cartera: " + excepcion.getMessage());
         }
     }
 
