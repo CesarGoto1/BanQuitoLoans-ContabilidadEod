@@ -7,14 +7,17 @@ import com.grupob.banquito.contabilidadeod.contabilidad.CodigoCuenta;
 import com.grupob.banquito.contabilidadeod.contabilidad.EstadoCartera;
 import com.grupob.banquito.contabilidadeod.contabilidad.LineaNueva;
 import com.grupob.banquito.contabilidadeod.contabilidad.TipoAsiento;
+import com.grupob.banquito.contabilidadeod.provision.ConsultaProvisiones;
 import com.grupob.banquito.contabilidadeod.salud.ClasificacionCarteraService;
 import com.grupob.banquito.contabilidadeod.salud.OperacionClasificada;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import org.springframework.data.domain.Page;
@@ -23,7 +26,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
-public class ProvisionServiceImpl implements ProvisionService {
+public class ProvisionServiceImpl implements ProvisionService, ConsultaProvisiones {
 
     private static final String RUBRO = "PROVISION";
 
@@ -80,6 +83,16 @@ public class ProvisionServiceImpl implements ProvisionService {
     @Transactional(readOnly = true)
     public Page<RespuestaProvision> listar(LocalDate fechaNegocio, Pageable paginacion) {
         return provisionCarteraRepository.findByFechaNegocio(fechaNegocio, paginacion).map(RespuestaProvision::desde);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Map<Integer, BigDecimal> provisionesPorOperacion(LocalDate fechaNegocio) {
+        Map<Integer, BigDecimal> provisiones = new HashMap<>();
+        for (ProvisionCartera provision : provisionCarteraRepository.findByFechaNegocio(fechaNegocio, Pageable.unpaged())) {
+            provisiones.put(provision.getIdOperacion(), provision.getProvision());
+        }
+        return provisiones;
     }
 
     private Optional<ProvisionCartera> anterior(Integer idOperacion, LocalDate fecha) {

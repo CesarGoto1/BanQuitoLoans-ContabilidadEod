@@ -8,4 +8,6 @@ public interface ConsultaGestionCartera {
     DevengoCartera ejecutarDevengo(LocalDate fecha, String usuario);
 
     List<CorteCartera> obtenerCorte(String usuario);
+
+    ResultadoFotografia registrarFotografia(LocalDate fecha, List<TramoFotografia> operaciones, String usuario);
 }

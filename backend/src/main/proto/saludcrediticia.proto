@@ -6,47 +6,109 @@ option java_multiple_files = true;
 option java_package = "com.grupob.banquito.saludcrediticia.grpc";
 
 service SaludCrediticiaGrpc {
-  rpc EjecutarEtapaCierre (PeticionEjecutarEtapaCierre) returns (RespuestaEjecutarEtapaCierre);
-  rpc ListarClasificacionCartera (PeticionListarClasificacionCartera) returns (RespuestaListarClasificacionCartera);
+  rpc ProcesarMoraDiaria (PeticionProcesarMoraDiaria) returns (RespuestaProcesarMoraDiaria);
+  rpc ClasificarCartera (PeticionClasificarCartera) returns (RespuestaClasificarCartera);
+  rpc ConsultarExpedienteOperacion (PeticionConsultarExpediente) returns (RespuestaExpedienteSalud);
+  rpc ListarExpedientesPorFecha (PeticionListarExpedientesFecha) returns (RespuestaListarExpedientesFecha);
+  rpc ConsultarResumenSaludCrediticia (PeticionResumenSalud) returns (RespuestaResumenSalud);
 }
 
-message PeticionEjecutarEtapaCierre {
-  string etapa = 1;
-  string fecha = 2;
-}
-
-message RespuestaEjecutarEtapaCierre {
-  string etapa = 1;
-  string fecha = 2;
-  int32 operaciones_procesadas = 3;
-  string mora_reconocida = 4;
-  string mora_cuentas_orden = 5;
-  repeated CambioClasificacion cambios = 6;
-}
-
-message CambioClasificacion {
+message OperacionMoraEntrada {
   int32 id_operacion = 1;
-  string numero_operacion = 2;
+  int32 dias_mora = 2;
+  string capital_vencido = 3;
+  string tasa_nominal = 4;
+}
+
+message PeticionProcesarMoraDiaria {
+  string fecha_negocio = 1;
+  string clave_idempotencia = 2;
+  string usuario = 3;
+  repeated OperacionMoraEntrada operaciones = 4;
+}
+
+message DetalleMoraResultado {
+  int32 id_operacion = 1;
+  int32 dias_mora = 2;
+  string interes_mora_dia = 3;
+  string acumulado = 4;
+  bool en_cuentas_orden = 5;
+}
+
+message RespuestaProcesarMoraDiaria {
+  string fecha_negocio = 1;
+  int32 operaciones_procesadas = 2;
+  string total_mora_resultados = 3;
+  string total_mora_cuentas_orden = 4;
+  repeated DetalleMoraResultado detalles = 5;
+}
+
+message OperacionClasificacionEntrada {
+  int32 id_operacion = 1;
+  int32 dias_mora = 2;
+  string saldo_capital = 3;
+}
+
+message PeticionClasificarCartera {
+  string fecha_negocio = 1;
+  string clave_idempotencia = 2;
+  string usuario = 3;
+  repeated OperacionClasificacionEntrada operaciones = 4;
+}
+
+message DetalleClasificacionResultado {
+  int32 id_operacion = 1;
+  int32 dias_mora = 2;
   string estado_anterior = 3;
   string estado_nuevo = 4;
-  int32 dias_mora = 5;
-  string saldo_capital = 6;
+  string tramo_codigo = 5;
+  string porcentaje_provision = 6;
+  string uuid_version_tramo = 7;
+  bool candidata_castigo = 8;
 }
 
-message PeticionListarClasificacionCartera {
-  string fecha = 1;
+message RespuestaClasificarCartera {
+  string fecha_negocio = 1;
+  int32 operaciones_procesadas = 2;
+  int32 cambios_estado = 3;
+  int32 casos_castigo_propuestos = 4;
+  repeated DetalleClasificacionResultado detalles = 5;
 }
 
-message RespuestaListarClasificacionCartera {
-  repeated OperacionClasificada operaciones = 1;
-}
-
-message OperacionClasificada {
+message PeticionConsultarExpediente {
   int32 id_operacion = 1;
-  string numero_operacion = 2;
-  string estado_cartera = 3;
-  string codigo_tramo = 4;
-  int32 dias_mora = 5;
-  string saldo_capital = 6;
-  string porcentaje_provision = 7;
+}
+
+message RespuestaExpedienteSalud {
+  int32 id_expediente_salud = 1;
+  int32 id_operacion = 2;
+  int32 dias_mora = 3;
+  string tramo_codigo = 4;
+  string estado = 5;
+  string ultima_evaluacion = 6;
+  string uuid_version_tramo = 7;
+  string porcentaje_provision = 8;
+}
+
+message PeticionListarExpedientesFecha {
+  string fecha_negocio = 1;
+}
+
+message RespuestaListarExpedientesFecha {
+  string fecha_negocio = 1;
+  repeated RespuestaExpedienteSalud expedientes = 2;
+}
+
+message PeticionResumenSalud {
+  string fecha_desde = 1;
+  string fecha_hasta = 2;
+}
+
+message RespuestaResumenSalud {
+  string fecha_desde = 1;
+  string fecha_hasta = 2;
+  int32 total_refinanciamientos_finalizados = 3;
+  int32 total_reestructuraciones_aplicadas = 4;
+  int32 total_casos_castigo_confirmados = 5;
+  string saldo_total_castigado = 6;
 }

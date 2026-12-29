@@ -127,7 +127,7 @@ public class MovimientoContableServiceImpl implements MovimientoContableService 
                     registrarPar(fecha, idCierre, TipoAsiento.CUENTAS_ORDEN, "CAS-ORD-" + sufijo, "Saldo castigado en cuentas de orden",
                             CodigoCuenta.CARTERA_CASTIGADA, CodigoCuenta.CARTERA_CASTIGADA_CONTRA, "CAPITAL", saldo, usuario, idOperacion));
         }
-        return List.of(asientoService.registrar(new AsientoNuevo(fecha, TipoAsiento.RECLASIFICACION, idOperacion, idCierre, "REC-" + sufijo,
+        return List.of(asientoService.registrar(new AsientoNuevo(fecha, TipoAsiento.RECLASIFICACION, idOperacion, idCierre, "REC-" + estadoNuevo + "-" + sufijo,
                 "Reclasificación de " + estadoAnterior + " a " + estadoNuevo,
                 List.of(LineaNueva.debito(estadoNuevo.getCuentaCartera(), "CAPITAL", saldo),
                         LineaNueva.credito(estadoAnterior.getCuentaCartera(), "CAPITAL", saldo))), usuario));

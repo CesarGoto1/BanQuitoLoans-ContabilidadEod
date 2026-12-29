@@ -5,8 +5,6 @@ import com.grupob.banquito.contabilidadeod.cierre.EjecutorEtapa;
 import com.grupob.banquito.contabilidadeod.cierre.ResultadoEtapa;
 import com.grupob.banquito.contabilidadeod.cierre.TipoEtapa;
 import com.grupob.banquito.contabilidadeod.contabilidad.MovimientoContableService;
-import com.grupob.banquito.contabilidadeod.contabilidad.ResultadoAsiento;
-import java.util.List;
 import org.springframework.stereotype.Component;
 
 @Component
@@ -28,11 +26,16 @@ public class EtapaMora implements EjecutorEtapa {
     @Override
     public ResultadoEtapa ejecutar(ContextoEtapa contexto) {
         ResultadoEtapaSalud resultado = consultaSaludCrediticia.ejecutarEtapa(TipoEtapa.MORA, contexto.fecha(), contexto.usuario());
-        List<ResultadoAsiento> asientos = movimientoContableService.registrarMora(contexto.fecha(), contexto.idCierre(),
-                resultado.moraReconocida(), resultado.moraCuentasOrden(), contexto.usuario());
+        int asientos = movimientoContableService.registrarMora(contexto.fecha(), contexto.idCierre(),
+                resultado.moraReconocida(), resultado.moraCuentasOrden(), contexto.usuario()).size();
+        for (CambioClasificacion cambio : resultado.cambios()) {
+            asientos += movimientoContableService.registrarCambioEstado(contexto.fecha(), contexto.idCierre(), cambio.idOperacion(),
+                    cambio.estadoAnterior(), cambio.estadoNuevo(), cambio.saldoCapital(), contexto.usuario()).size();
+        }
         return new ResultadoEtapa("SaludCrediticia", "Operaciones con mora: " + resultado.operacionesProcesadas()
                 + "; mora reconocida USD " + resultado.moraReconocida().toPlainString()
                 + "; mora en cuentas de orden USD " + resultado.moraCuentasOrden().toPlainString()
-                + "; asientos registrados: " + asientos.size() + ".");
+                + "; operaciones que pasan a vencida: " + resultado.cambios().size()
+                + "; asientos registrados: " + asientos + ".");
     }
 }

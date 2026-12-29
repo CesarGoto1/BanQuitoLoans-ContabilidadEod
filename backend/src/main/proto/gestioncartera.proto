@@ -15,6 +15,10 @@ service GestionCarteraGrpc {
   rpc CambiarEstadoOperacion (PeticionCambiarEstadoOperacion) returns (RespuestaCambiarEstadoOperacion);
   rpc EjecutarEtapaCierre (PeticionEjecutarEtapaCierre) returns (RespuestaEjecutarEtapaCierre);
   rpc ObtenerCorteCartera (PeticionObtenerCorteCartera) returns (RespuestaObtenerCorteCartera);
+  rpc ConsultarMoraCliente (PeticionConsultarMoraCliente) returns (RespuestaConsultarMoraCliente);
+  rpc ListarOperacionesVigentes (PeticionListarOperacionesVigentes) returns (RespuestaListarOperacionesVigentes);
+  rpc RegistrarFotografiaCartera (PeticionRegistrarFotografiaCartera) returns (RespuestaRegistrarFotografiaCartera);
+  rpc ConsultarFotografiaCartera (PeticionFotografiaCartera) returns (RespuestaFotografiaCartera);
 }
 
 message PeticionObtenerSaldoOperacion {
@@ -91,6 +95,8 @@ message PeticionAplicarPago {
   string monto = 3;
   string origen_pago = 4;
   string fecha_pago = 5;
+  string numero_operacion = 6;
+  string cedula_cliente = 7;
 }
 
 message RespuestaAplicarPago {
@@ -168,4 +174,62 @@ message CorteCartera {
   string estado_cartera = 1;
   int32 operaciones = 2;
   string saldo_capital = 3;
+}
+
+message PeticionConsultarMoraCliente {
+  string cedula_cliente = 1;
+}
+
+message RespuestaConsultarMoraCliente {
+  bool tiene_mora = 1;
+  int32 dias_mora_maximo = 2;
+}
+
+message PeticionListarOperacionesVigentes {
+}
+
+message RespuestaListarOperacionesVigentes {
+  repeated Operacion operaciones = 1;
+}
+
+message ClasificacionFotografia {
+  int32 id_operacion = 1;
+  string codigo_tramo = 2;
+  string valor_provision = 3;
+}
+
+message PeticionRegistrarFotografiaCartera {
+  string fecha_corte = 1;
+  repeated ClasificacionFotografia operaciones = 2;
+}
+
+message RespuestaRegistrarFotografiaCartera {
+  string fecha_corte = 1;
+  int32 operaciones = 2;
+  bool repetida = 3;
+}
+
+message PeticionFotografiaCartera {
+  string fecha_corte = 1;
+}
+
+message OperacionFotografia {
+  int32 id_operacion = 1;
+  int32 id_cliente = 2;
+  string codigo_tramo = 3;
+  string estado_cartera = 4;
+  int32 dias_mora = 5;
+  string saldo_capital = 6;
+  string valor_provision = 7;
+  string monto_original = 8;
+  int32 plazo_meses = 9;
+  string sistema_amortizacion = 10;
+  string numero_operacion = 11;
+  string interes_devengado_acumulado = 12;
+  string mora_acumulada = 13;
+}
+
+message RespuestaFotografiaCartera {
+  bool confirmada = 1;
+  repeated OperacionFotografia operaciones = 2;
 }
