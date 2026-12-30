@@ -9,6 +9,7 @@ service ContabilidadEodGrpc {
   rpc ObtenerFechaNegocio (PeticionObtenerFechaNegocio) returns (RespuestaObtenerFechaNegocio);
   rpc RegistrarDesembolso (PeticionRegistrarDesembolso) returns (RespuestaRegistrarAsiento);
   rpc RegistrarPago (PeticionRegistrarPago) returns (RespuestaRegistrarAsiento);
+  rpc RegistrarSolucionSalud (PeticionRegistrarSolucionSalud) returns (RespuestaRegistrarAsiento);
 }
 
 message PeticionObtenerFechaNegocio {
@@ -38,6 +39,19 @@ message PeticionRegistrarPago {
   string mora = 8;
   string seguro = 9;
   bool es_recuperacion = 10;
+}
+
+message PeticionRegistrarSolucionSalud {
+  string clave = 1;
+  int32 id_operacion = 2;
+  string numero_operacion = 3;
+  string fecha = 4;
+  string descripcion = 5;
+  string estado_anterior = 6;
+  string capital_anterior = 7;
+  string interes = 8;
+  string mora = 9;
+  string seguro = 10;
 }
 
 message RespuestaRegistrarAsiento {

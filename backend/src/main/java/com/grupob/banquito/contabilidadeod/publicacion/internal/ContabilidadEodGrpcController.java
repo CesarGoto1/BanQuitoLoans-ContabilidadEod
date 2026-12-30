@@ -6,12 +6,14 @@ import com.grupob.banquito.contabilidadeod.contabilidad.EstadoCartera;
 import com.grupob.banquito.contabilidadeod.contabilidad.MovimientoContableService;
 import com.grupob.banquito.contabilidadeod.contabilidad.PagoContable;
 import com.grupob.banquito.contabilidadeod.contabilidad.ResultadoAsiento;
+import com.grupob.banquito.contabilidadeod.contabilidad.SolucionSaludContable;
 import com.grupob.banquito.contabilidadeod.fechanegocio.FechaNegocioNoDisponibleException;
 import com.grupob.banquito.contabilidadeod.fechanegocio.FechaNegocioService;
 import com.grupob.banquito.contabilidadeod.grpc.ContabilidadEodGrpcGrpc;
 import com.grupob.banquito.contabilidadeod.grpc.PeticionObtenerFechaNegocio;
 import com.grupob.banquito.contabilidadeod.grpc.PeticionRegistrarDesembolso;
 import com.grupob.banquito.contabilidadeod.grpc.PeticionRegistrarPago;
+import com.grupob.banquito.contabilidadeod.grpc.PeticionRegistrarSolucionSalud;
 import com.grupob.banquito.contabilidadeod.grpc.RespuestaObtenerFechaNegocio;
 import com.grupob.banquito.contabilidadeod.grpc.RespuestaRegistrarAsiento;
 import io.grpc.Status;
@@ -58,6 +60,19 @@ public class ContabilidadEodGrpcController extends ContabilidadEodGrpcGrpc.Conta
                     peticion.getNumeroOperacion(), LocalDate.parse(peticion.getFecha()), EstadoCartera.valueOf(peticion.getEstadoCartera()),
                     monto(peticion.getCapital()), monto(peticion.getInteres()), monto(peticion.getMora()), monto(peticion.getSeguro()),
                     peticion.getEsRecuperacion()), usuario()));
+        });
+    }
+
+    @Override
+    public void registrarSolucionSalud(PeticionRegistrarSolucionSalud peticion, StreamObserver<RespuestaRegistrarAsiento> observador) {
+        responder(observador, () -> {
+            if (peticion.getClave().isBlank()) {
+                throw new IllegalArgumentException("La clave de la solución es obligatoria.");
+            }
+            return convertir(movimientoContableService.registrarSolucionSalud(new SolucionSaludContable(peticion.getClave(),
+                    peticion.getIdOperacion(), peticion.getNumeroOperacion(), LocalDate.parse(peticion.getFecha()), peticion.getDescripcion(),
+                    EstadoCartera.valueOf(peticion.getEstadoAnterior()), monto(peticion.getCapitalAnterior()), monto(peticion.getInteres()),
+                    monto(peticion.getMora()), monto(peticion.getSeguro())), usuario()));
         });
     }
 

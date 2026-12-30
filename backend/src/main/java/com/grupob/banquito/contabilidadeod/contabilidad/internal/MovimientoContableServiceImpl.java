@@ -10,6 +10,7 @@ import com.grupob.banquito.contabilidadeod.contabilidad.LineaNueva;
 import com.grupob.banquito.contabilidadeod.contabilidad.MovimientoContableService;
 import com.grupob.banquito.contabilidadeod.contabilidad.PagoContable;
 import com.grupob.banquito.contabilidadeod.contabilidad.ResultadoAsiento;
+import com.grupob.banquito.contabilidadeod.contabilidad.SolucionSaludContable;
 import com.grupob.banquito.contabilidadeod.contabilidad.TipoAsiento;
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -64,6 +65,25 @@ public class MovimientoContableServiceImpl implements MovimientoContableService 
         lineas.add(LineaNueva.credito(CodigoCuenta.SEGUROS_POR_PAGAR, "SEGURO", seguro));
         return asientoService.registrar(new AsientoNuevo(pago.fecha(), recuperacion ? TipoAsiento.RECUPERACION : TipoAsiento.PAGO,
                 pago.idOperacion(), null, "PAG-" + pago.clavePago(), "Pago aplicado a la operación " + pago.numeroOperacion(), lineas), usuario);
+    }
+
+    @Override
+    @Transactional
+    public ResultadoAsiento registrarSolucionSalud(SolucionSaludContable solucion, String usuario) {
+        if (solucion.estadoAnterior() == EstadoCartera.CASTIGADA || solucion.estadoAnterior() == EstadoCartera.CANCELADA) {
+            throw new AsientoInvalidoException("Una operación " + solucion.estadoAnterior() + " no admite refinanciamiento ni reestructuración.");
+        }
+        BigDecimal capital = valor(solucion.capitalAnterior());
+        BigDecimal interes = valor(solucion.interes());
+        BigDecimal mora = valor(solucion.mora());
+        BigDecimal seguro = valor(solucion.seguro());
+        return asientoService.registrar(new AsientoNuevo(solucion.fecha(), TipoAsiento.RECLASIFICACION, solucion.idOperacion(), null,
+                solucion.clave(), solucion.descripcion() + " de la operación " + solucion.numeroOperacion(),
+                List.of(LineaNueva.debito(CodigoCuenta.CARTERA_POR_VENCER, "CAPITAL", capital.add(interes).add(mora).add(seguro)),
+                        LineaNueva.credito(solucion.estadoAnterior().getCuentaCartera(), "CAPITAL", capital),
+                        LineaNueva.credito(CodigoCuenta.INTERESES_POR_COBRAR, "INTERES", interes),
+                        LineaNueva.credito(CodigoCuenta.INTERESES_MORA_POR_COBRAR, "MORA", mora),
+                        LineaNueva.credito(CodigoCuenta.SEGUROS_POR_PAGAR, "SEGURO", seguro))), usuario);
     }
 
     @Override
