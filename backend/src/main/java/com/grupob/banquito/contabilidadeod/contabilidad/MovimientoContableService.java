@@ -10,6 +10,8 @@ public interface MovimientoContableService {
 
     ResultadoAsiento registrarPago(PagoContable pago, String usuario);
 
+    ResultadoAsiento registrarSolucionSalud(SolucionSaludContable solucion, String usuario);
+
     List<ResultadoAsiento> registrarDevengo(LocalDate fecha, Integer idCierre, BigDecimal interesReconocido,
             BigDecimal interesCuentasOrden, BigDecimal ajustesDevengo, String usuario);
 

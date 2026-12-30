@@ -19,6 +19,7 @@ import com.grupob.banquito.contabilidadeod.contabilidad.EstadoCartera;
 import com.grupob.banquito.contabilidadeod.contabilidad.LineaNueva;
 import com.grupob.banquito.contabilidadeod.contabilidad.PagoContable;
 import com.grupob.banquito.contabilidadeod.contabilidad.ResultadoAsiento;
+import com.grupob.banquito.contabilidadeod.contabilidad.SolucionSaludContable;
 import com.grupob.banquito.contabilidadeod.contabilidad.TipoAsiento;
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -130,6 +131,32 @@ class MovimientoContableServiceImplTest {
     void laCancelacionNoGeneraReclasificacion() {
         assertThat(movimientoContableService.registrarCambioEstado(FECHA, 4, 2, EstadoCartera.VENCIDA, EstadoCartera.CANCELADA,
                 BigDecimal.TEN, "sistema")).isEmpty();
+    }
+
+    @Test
+    void laSolucionDeSaludPasaLosCargosVencidosACarteraPorVencer() {
+        movimientoContableService.registrarSolucionSalud(solucion(EstadoCartera.VENCIDA), "1799999901");
+        AsientoNuevo asiento = capturar();
+        assertThat(asiento.tipoAsiento()).isEqualTo(TipoAsiento.RECLASIFICACION);
+        assertThat(asiento.claveIdempotencia()).isEqualTo("REF-OP-2026-800105");
+        assertThat(asiento.lineas()).containsExactly(
+                LineaNueva.debito(CodigoCuenta.CARTERA_POR_VENCER, "CAPITAL", new BigDecimal("10138.36")),
+                LineaNueva.credito(CodigoCuenta.CARTERA_VENCIDA, "CAPITAL", new BigDecimal("10000.00")),
+                LineaNueva.credito(CodigoCuenta.INTERESES_POR_COBRAR, "INTERES", new BigDecimal("130.03")),
+                LineaNueva.credito(CodigoCuenta.INTERESES_MORA_POR_COBRAR, "MORA", new BigDecimal("2.33")),
+                LineaNueva.credito(CodigoCuenta.SEGUROS_POR_PAGAR, "SEGURO", new BigDecimal("6.00")));
+    }
+
+    @Test
+    void unaOperacionCastigadaNoAdmiteSolucionDeSalud() {
+        assertThatThrownBy(() -> movimientoContableService.registrarSolucionSalud(solucion(EstadoCartera.CASTIGADA), "1799999901"))
+                .isInstanceOf(AsientoInvalidoException.class);
+        verify(asientoService, never()).registrar(any(), anyString());
+    }
+
+    private SolucionSaludContable solucion(EstadoCartera estadoAnterior) {
+        return new SolucionSaludContable("REF-OP-2026-800105", 2, "OP-2026-800105", FECHA, "Refinanciamiento", estadoAnterior,
+                new BigDecimal("10000.00"), new BigDecimal("130.03"), new BigDecimal("2.33"), new BigDecimal("6.00"));
     }
 
     private AsientoNuevo capturar() {
