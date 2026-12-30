@@ -21,4 +21,9 @@ public class GestionCarteraSimuladaGrpcClient implements ConsultaGestionCartera 
                 new CorteCartera("VENCIDA", 2, new BigDecimal("13333.33")),
                 new CorteCartera("EN_LITIGIO", 1, new BigDecimal("5000.00")));
     }
+
+    @Override
+    public ResultadoFotografia registrarFotografia(LocalDate fecha, List<TramoFotografia> operaciones, String usuario) {
+        return new ResultadoFotografia(operaciones.size(), false);
+    }
 }

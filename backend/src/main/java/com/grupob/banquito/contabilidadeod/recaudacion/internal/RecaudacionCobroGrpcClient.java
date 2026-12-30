@@ -37,13 +37,10 @@ public class RecaudacionCobroGrpcClient implements ConsultaRecaudacionCobro {
             RespuestaRecaudacionDia respuesta = stub.withInterceptors(MetadataUtils.newAttachHeadersInterceptor(cabeceras))
                     .withDeadlineAfter(PLAZO_SEGUNDOS, TimeUnit.SECONDS)
                     .procesarRecaudacionDia(PeticionFechaNegocio.newBuilder().setFechaNegocio(fecha.toString()).build());
-            boolean huboArchivo = !respuesta.getNombreArchivo().isBlank();
-            int registros = respuesta.getAceptados() + respuesta.getRechazados() + respuesta.getDuplicados();
-            BigDecimal montoTotal = respuesta.getMontoTotal().isBlank() ? BigDecimal.ZERO : new BigDecimal(respuesta.getMontoTotal());
-            return new ResultadoRecaudacion(huboArchivo ? 1 : 0, registros, respuesta.getAceptados(), montoTotal, BigDecimal.ZERO);
-        } catch (StatusRuntimeException excepcion) {
-            throw new EtapaNoDisponibleException("Recaudación y Cobro no pudo ejecutar la recaudación: " + excepcion.getMessage());
-        } catch (NumberFormatException excepcion) {
+            return new ResultadoRecaudacion(respuesta.getNombreArchivo(), respuesta.getEstado(), respuesta.getCodigoError(),
+                    respuesta.getAceptados(), respuesta.getRechazados(), respuesta.getDuplicados(),
+                    respuesta.getMontoTotal().isBlank() ? BigDecimal.ZERO : new BigDecimal(respuesta.getMontoTotal()));
+        } catch (StatusRuntimeException | NumberFormatException excepcion) {
             throw new EtapaNoDisponibleException("Recaudación y Cobro no pudo ejecutar la recaudación: " + excepcion.getMessage());
         }
     }

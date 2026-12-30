@@ -4,16 +4,6 @@ import com.grupob.banquito.contabilidadeod.cierre.TipoEtapa;
 import com.grupob.banquito.contabilidadeod.contabilidad.EstadoCartera;
 import com.grupob.banquito.contabilidadeod.salud.OperacionClasificada;
 import com.grupob.banquito.contabilidadeod.salud.SaludCrediticiaNoDisponibleException;
-import com.grupob.banquito.gestioncartera.grpc.CuotaVencida;
-import com.grupob.banquito.gestioncartera.grpc.GestionCarteraGrpcGrpc;
-import com.grupob.banquito.gestioncartera.grpc.MoraCuota;
-import com.grupob.banquito.gestioncartera.grpc.Operacion;
-import com.grupob.banquito.gestioncartera.grpc.PeticionCambiarEstadoOperacion;
-import com.grupob.banquito.gestioncartera.grpc.PeticionListarCuotasVencidas;
-import com.grupob.banquito.gestioncartera.grpc.PeticionListarOperacionesConCuotasVencidas;
-import com.grupob.banquito.gestioncartera.grpc.PeticionListarOperacionesVigentes;
-import com.grupob.banquito.gestioncartera.grpc.PeticionObtenerSaldoOperacion;
-import com.grupob.banquito.gestioncartera.grpc.PeticionRegistrarMora;
 import com.grupob.banquito.saludcrediticia.grpc.DetalleClasificacionResultado;
 import com.grupob.banquito.saludcrediticia.grpc.DetalleMoraResultado;
 import com.grupob.banquito.saludcrediticia.grpc.OperacionClasificacionEntrada;
@@ -22,20 +12,14 @@ import com.grupob.banquito.saludcrediticia.grpc.PeticionClasificarCartera;
 import com.grupob.banquito.saludcrediticia.grpc.PeticionListarExpedientesFecha;
 import com.grupob.banquito.saludcrediticia.grpc.PeticionProcesarMoraDiaria;
 import com.grupob.banquito.saludcrediticia.grpc.RespuestaClasificarCartera;
-import com.grupob.banquito.saludcrediticia.grpc.RespuestaProcesarMoraDiaria;
 import com.grupob.banquito.saludcrediticia.grpc.SaludCrediticiaGrpcGrpc;
 import io.grpc.Metadata;
 import io.grpc.StatusRuntimeException;
-import io.grpc.stub.AbstractStub;
 import io.grpc.stub.MetadataUtils;
 import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.time.LocalDate;
-import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.HashMap;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
@@ -50,196 +34,184 @@ import org.springframework.stereotype.Component;
 public class SaludCrediticiaGrpcClient implements ConsultaSaludCrediticia {
 
     private static final long PLAZO_SEGUNDOS = 300;
+    private static final String MOTIVO_CLASIFICACION = "CLASIFICACION";
     private static final Metadata.Key<String> CABECERA_IDENTIFICACION = Metadata.Key.of("x-identificacion", Metadata.ASCII_STRING_MARSHALLER);
     private static final Metadata.Key<String> CABECERA_ROL = Metadata.Key.of("x-rol", Metadata.ASCII_STRING_MARSHALLER);
 
-    private final SaludCrediticiaGrpcGrpc.SaludCrediticiaGrpcBlockingStub salud;
-    private final GestionCarteraGrpcGrpc.GestionCarteraGrpcBlockingStub cartera;
+    private final SaludCrediticiaGrpcGrpc.SaludCrediticiaGrpcBlockingStub stub;
+    private final CarteraCierre carteraCierre;
 
-    public SaludCrediticiaGrpcClient(GrpcChannelFactory fabricaCanales) {
-        this.salud = SaludCrediticiaGrpcGrpc.newBlockingStub(fabricaCanales.createChannel("saludcrediticia"));
-        this.cartera = GestionCarteraGrpcGrpc.newBlockingStub(fabricaCanales.createChannel("gestioncartera"));
+    public SaludCrediticiaGrpcClient(GrpcChannelFactory fabricaCanales, CarteraCierre carteraCierre) {
+        this.stub = SaludCrediticiaGrpcGrpc.newBlockingStub(fabricaCanales.createChannel("saludcrediticia"));
+        this.carteraCierre = carteraCierre;
     }
 
     @Override
     public ResultadoEtapaSalud ejecutarEtapa(TipoEtapa etapa, LocalDate fecha, String usuario) {
-        try {
-            return switch (etapa) {
-                case MORA -> procesarMora(fecha, usuario);
-                case CLASIFICACION -> clasificar(fecha, usuario);
-                default -> throw new IllegalArgumentException("Salud Crediticia no ejecuta la etapa " + etapa + ".");
-            };
-        } catch (StatusRuntimeException | IllegalArgumentException excepcion) {
-            throw new SaludCrediticiaNoDisponibleException("Salud Crediticia no pudo ejecutar la etapa " + etapa + ": " + excepcion.getMessage());
+        if (etapa == TipoEtapa.MORA) {
+            return procesarMora(fecha, usuario);
         }
+        if (etapa == TipoEtapa.CLASIFICACION) {
+            return clasificar(fecha, usuario);
+        }
+        throw new SaludCrediticiaNoDisponibleException("Salud Crediticia no ejecuta la etapa " + etapa + " del cierre.");
     }
 
     @Override
     public List<OperacionClasificada> listarClasificacion(LocalDate fecha, String usuario) {
+        Map<Integer, OperacionCartera> vigentes = vigentes(usuario);
         try {
-            Map<Integer, Operacion> operaciones = operacionesVigentes(usuario);
-            return conUsuario(salud, usuario).listarExpedientesPorFecha(PeticionListarExpedientesFecha.newBuilder()
+            return conUsuario(usuario).listarExpedientesPorFecha(PeticionListarExpedientesFecha.newBuilder()
                             .setFechaNegocio(fecha.toString())
                             .build())
                     .getExpedientesList().stream()
-                    .filter(expediente -> operaciones.containsKey(expediente.getIdOperacion()))
+                    .filter(expediente -> vigentes.containsKey(expediente.getIdOperacion()))
                     .map(expediente -> {
-                        Operacion operacion = operaciones.get(expediente.getIdOperacion());
-                        return new OperacionClasificada(operacion.getIdOperacion(), operacion.getNumeroOperacion(),
-                                EstadoCartera.valueOf(operacion.getEstadoCartera()), expediente.getTramoCodigo(), expediente.getDiasMora(),
-                                monto(operacion.getSaldoCapital()), monto(expediente.getPorcentajeProvision()));
+                        OperacionCartera operacion = vigentes.get(expediente.getIdOperacion());
+                        return new OperacionClasificada(operacion.idOperacion(), operacion.numeroOperacion(), operacion.estadoCartera(),
+                                expediente.getTramoCodigo(), expediente.getDiasMora(), operacion.saldoCapital(),
+                                monto(expediente.getPorcentajeProvision()));
                     })
                     .toList();
-        } catch (StatusRuntimeException | IllegalArgumentException excepcion) {
+        } catch (StatusRuntimeException | NumberFormatException excepcion) {
             throw new SaludCrediticiaNoDisponibleException("No se pudo obtener la clasificación de cartera: " + excepcion.getMessage());
         }
     }
 
     private ResultadoEtapaSalud procesarMora(LocalDate fecha, String usuario) {
-        List<Integer> ids = conUsuario(cartera, usuario).listarOperacionesConCuotasVencidas(PeticionListarOperacionesConCuotasVencidas
-                .newBuilder().setFecha(fecha.toString()).build()).getIdsOperacionList();
-        Map<Integer, List<CuotaVencida>> cuotasPorOperacion = new HashMap<>();
-        Map<Integer, Integer> diasPorOperacion = new HashMap<>();
+        Map<Integer, OperacionCartera> vigentes = vigentes(usuario);
+        List<OperacionEnMora> enMora = new ArrayList<>();
         List<OperacionMoraEntrada> entradas = new ArrayList<>();
-        for (Integer idOperacion : ids) {
-            Operacion operacion = conUsuario(cartera, usuario).obtenerSaldoOperacion(PeticionObtenerSaldoOperacion.newBuilder()
-                    .setIdOperacion(idOperacion).build()).getOperacion();
-            List<CuotaVencida> cuotas = conUsuario(cartera, usuario).listarCuotasVencidas(PeticionListarCuotasVencidas.newBuilder()
-                    .setIdOperacion(idOperacion).setFecha(fecha.toString()).build()).getCuotasList();
-            if (cuotas.isEmpty()) {
+        for (Integer idOperacion : carteraCierre.listarConCuotasVencidas(fecha, usuario)) {
+            OperacionCartera operacion = vigentes.get(idOperacion);
+            if (operacion == null) {
                 continue;
             }
-            LocalDate masAntigua = cuotas.stream().map(cuota -> LocalDate.parse(cuota.getFechaVencimiento()))
-                    .min(Comparator.naturalOrder()).orElse(fecha);
-            int diasMora = (int) ChronoUnit.DAYS.between(masAntigua, fecha);
-            BigDecimal capitalVencido = cuotas.stream().map(cuota -> monto(cuota.getCapitalPendiente()))
-                    .reduce(BigDecimal.ZERO, BigDecimal::add);
-            cuotasPorOperacion.put(idOperacion, cuotas);
-            diasPorOperacion.put(idOperacion, diasMora);
-            entradas.add(OperacionMoraEntrada.newBuilder()
-                    .setIdOperacion(idOperacion)
-                    .setDiasMora(diasMora)
-                    .setCapitalVencido(capitalVencido.toPlainString())
-                    .setTasaNominal(new BigDecimal(operacion.getTasaNominal()).movePointLeft(2).toPlainString())
-                    .build());
+            List<CuotaVencidaCartera> cuotas = carteraCierre.listarCuotasVencidas(idOperacion, fecha, usuario);
+            int diasMora = CalculoMoraCuotas.diasMora(fecha, cuotas);
+            if (cuotas.isEmpty() || diasMora < 1) {
+                continue;
+            }
+            BigDecimal capitalVencido = CalculoMoraCuotas.capitalVencido(cuotas);
+            enMora.add(new OperacionEnMora(operacion, cuotas, diasMora));
+            if (operacion.estadoCartera() != EstadoCartera.CASTIGADA && capitalVencido.signum() > 0) {
+                entradas.add(OperacionMoraEntrada.newBuilder()
+                        .setIdOperacion(idOperacion)
+                        .setDiasMora(diasMora)
+                        .setCapitalVencido(capitalVencido.toPlainString())
+                        .setTasaNominal(operacion.tasaNominal().movePointLeft(2).toPlainString())
+                        .build());
+            }
         }
-        if (entradas.isEmpty()) {
-            return new ResultadoEtapaSalud(0, BigDecimal.ZERO, BigDecimal.ZERO, List.of());
-        }
-        RespuestaProcesarMoraDiaria respuesta = conUsuario(salud, usuario).procesarMoraDiaria(PeticionProcesarMoraDiaria.newBuilder()
-                .setFechaNegocio(fecha.toString())
-                .setClaveIdempotencia("MORA-" + fecha)
-                .setUsuario(usuario)
-                .addAllOperaciones(entradas)
-                .build());
-        BigDecimal moraReconocida = BigDecimal.ZERO;
-        BigDecimal moraCuentasOrden = BigDecimal.ZERO;
-        for (DetalleMoraResultado detalle : respuesta.getDetallesList()) {
-            BigDecimal moraDia = monto(detalle.getInteresMoraDia());
-            if (detalle.getEnCuentasOrden()) {
+        Map<Integer, DetalleMoraResultado> detalles = calcularMora(fecha, usuario, entradas);
+        BigDecimal moraReconocida = BigDecimal.ZERO.setScale(2);
+        BigDecimal moraCuentasOrden = BigDecimal.ZERO.setScale(2);
+        List<CambioClasificacion> cambios = new ArrayList<>();
+        for (OperacionEnMora pendiente : enMora) {
+            OperacionCartera operacion = pendiente.operacion();
+            DetalleMoraResultado detalle = detalles.get(operacion.idOperacion());
+            List<MoraCuotaCartera> moras = detalle == null ? List.of()
+                    : CalculoMoraCuotas.repartir(pendiente.cuotas(), monto(detalle.getInteresMoraDia()));
+            carteraCierre.registrarMora(operacion.idOperacion(), fecha, pendiente.diasMora(), moras, usuario);
+            BigDecimal moraDia = CalculoMoraCuotas.total(moras);
+            if (detalle != null && detalle.getEnCuentasOrden()) {
                 moraCuentasOrden = moraCuentasOrden.add(moraDia);
             } else {
                 moraReconocida = moraReconocida.add(moraDia);
             }
-            conUsuario(cartera, usuario).registrarMora(PeticionRegistrarMora.newBuilder()
-                    .setIdOperacion(detalle.getIdOperacion())
-                    .setFecha(fecha.toString())
-                    .setDiasMora(diasPorOperacion.getOrDefault(detalle.getIdOperacion(), detalle.getDiasMora()))
-                    .addAllMoras(repartirMora(cuotasPorOperacion.getOrDefault(detalle.getIdOperacion(), List.of()), moraDia))
-                    .build());
+            if (operacion.estadoCartera() == EstadoCartera.POR_VENCER) {
+                cambios.add(new CambioClasificacion(operacion.idOperacion(), operacion.numeroOperacion(), EstadoCartera.POR_VENCER,
+                        EstadoCartera.VENCIDA, pendiente.diasMora(), operacion.saldoCapital()));
+            }
         }
-        return new ResultadoEtapaSalud(respuesta.getOperacionesProcesadas(), moraReconocida, moraCuentasOrden, List.of());
+        return new ResultadoEtapaSalud(enMora.size(), moraReconocida, moraCuentasOrden, cambios);
     }
 
-    private List<MoraCuota> repartirMora(List<CuotaVencida> cuotas, BigDecimal moraDia) {
-        BigDecimal capitalTotal = cuotas.stream().map(cuota -> monto(cuota.getCapitalPendiente())).reduce(BigDecimal.ZERO, BigDecimal::add);
-        List<MoraCuota> moras = new ArrayList<>();
-        BigDecimal repartido = BigDecimal.ZERO;
-        for (int indice = 0; indice < cuotas.size(); indice++) {
-            CuotaVencida cuota = cuotas.get(indice);
-            BigDecimal parte;
-            if (indice == cuotas.size() - 1) {
-                parte = moraDia.subtract(repartido);
-            } else if (capitalTotal.signum() == 0) {
-                parte = moraDia.divide(BigDecimal.valueOf(cuotas.size()), 6, RoundingMode.HALF_UP);
-            } else {
-                parte = moraDia.multiply(monto(cuota.getCapitalPendiente())).divide(capitalTotal, 6, RoundingMode.HALF_UP);
-            }
-            repartido = repartido.add(parte);
-            moras.add(MoraCuota.newBuilder()
-                    .setNumeroCuota(cuota.getNumeroCuota())
-                    .setMoraAcumulada(monto(cuota.getMoraAcumulada()).add(parte).toPlainString())
-                    .build());
+    private Map<Integer, DetalleMoraResultado> calcularMora(LocalDate fecha, String usuario, List<OperacionMoraEntrada> entradas) {
+        if (entradas.isEmpty()) {
+            return Map.of();
         }
-        return moras;
+        try {
+            return conUsuario(usuario).procesarMoraDiaria(PeticionProcesarMoraDiaria.newBuilder()
+                            .setFechaNegocio(fecha.toString())
+                            .setClaveIdempotencia("MORA-" + fecha)
+                            .setUsuario(usuario)
+                            .addAllOperaciones(entradas)
+                            .build())
+                    .getDetallesList().stream()
+                    .collect(Collectors.toMap(DetalleMoraResultado::getIdOperacion, Function.identity(), (primero, segundo) -> primero));
+        } catch (StatusRuntimeException excepcion) {
+            throw new SaludCrediticiaNoDisponibleException("Salud Crediticia no pudo calcular la mora del día: " + excepcion.getMessage());
+        }
     }
 
     private ResultadoEtapaSalud clasificar(LocalDate fecha, String usuario) {
-        Map<Integer, Operacion> operaciones = operacionesVigentes(usuario);
-        if (operaciones.isEmpty()) {
+        Map<Integer, OperacionCartera> vigentes = vigentes(usuario);
+        if (vigentes.isEmpty()) {
             return new ResultadoEtapaSalud(0, BigDecimal.ZERO, BigDecimal.ZERO, List.of());
         }
-        RespuestaClasificarCartera respuesta = conUsuario(salud, usuario).clasificarCartera(PeticionClasificarCartera.newBuilder()
-                .setFechaNegocio(fecha.toString())
-                .setClaveIdempotencia("CLASIFICACION-" + fecha)
-                .setUsuario(usuario)
-                .addAllOperaciones(operaciones.values().stream()
-                        .map(operacion -> OperacionClasificacionEntrada.newBuilder()
-                                .setIdOperacion(operacion.getIdOperacion())
-                                .setDiasMora(operacion.getDiasMora())
-                                .setSaldoCapital(operacion.getSaldoCapital())
-                                .build())
-                        .toList())
-                .build());
+        RespuestaClasificarCartera respuesta;
+        try {
+            respuesta = conUsuario(usuario).clasificarCartera(PeticionClasificarCartera.newBuilder()
+                    .setFechaNegocio(fecha.toString())
+                    .setClaveIdempotencia("CLASIFICACION-" + fecha)
+                    .setUsuario(usuario)
+                    .addAllOperaciones(vigentes.values().stream()
+                            .map(operacion -> OperacionClasificacionEntrada.newBuilder()
+                                    .setIdOperacion(operacion.idOperacion())
+                                    .setDiasMora(operacion.diasMora())
+                                    .setSaldoCapital(operacion.saldoCapital().toPlainString())
+                                    .build())
+                            .toList())
+                    .build());
+        } catch (StatusRuntimeException excepcion) {
+            throw new SaludCrediticiaNoDisponibleException("Salud Crediticia no pudo clasificar la cartera: " + excepcion.getMessage());
+        }
         List<CambioClasificacion> cambios = new ArrayList<>();
         for (DetalleClasificacionResultado detalle : respuesta.getDetallesList()) {
-            Operacion operacion = operaciones.get(detalle.getIdOperacion());
-            if (operacion == null) {
+            OperacionCartera operacion = vigentes.get(detalle.getIdOperacion());
+            EstadoCartera nuevo = estadoCartera(detalle.getEstadoNuevo());
+            if (operacion == null || nuevo == null || operacion.estadoCartera() == nuevo
+                    || operacion.estadoCartera() == EstadoCartera.CASTIGADA) {
                 continue;
             }
-            EstadoCartera anterior = EstadoCartera.valueOf(operacion.getEstadoCartera());
-            EstadoCartera nuevo = estadoCartera(detalle.getEstadoNuevo(), anterior);
-            if (nuevo == anterior) {
-                continue;
-            }
-            conUsuario(cartera, usuario).cambiarEstadoOperacion(PeticionCambiarEstadoOperacion.newBuilder()
-                    .setIdOperacion(operacion.getIdOperacion())
-                    .setEstadoCartera(nuevo.name())
-                    .setMotivo("Clasificación diaria: tramo " + detalle.getTramoCodigo() + ", " + detalle.getDiasMora() + " días de mora")
-                    .setFecha(fecha.toString())
-                    .build());
-            cambios.add(new CambioClasificacion(operacion.getIdOperacion(), operacion.getNumeroOperacion(), anterior, nuevo,
-                    detalle.getDiasMora(), monto(operacion.getSaldoCapital())));
+            carteraCierre.cambiarEstado(operacion.idOperacion(), nuevo, MOTIVO_CLASIFICACION, fecha, usuario);
+            cambios.add(new CambioClasificacion(operacion.idOperacion(), operacion.numeroOperacion(), operacion.estadoCartera(), nuevo,
+                    detalle.getDiasMora(), operacion.saldoCapital()));
         }
         return new ResultadoEtapaSalud(respuesta.getOperacionesProcesadas(), BigDecimal.ZERO, BigDecimal.ZERO, cambios);
     }
 
-    private EstadoCartera estadoCartera(String estadoSalud, EstadoCartera actual) {
+    private Map<Integer, OperacionCartera> vigentes(String usuario) {
+        Map<Integer, OperacionCartera> vigentes = new HashMap<>();
+        for (OperacionCartera operacion : carteraCierre.listarVigentes(usuario)) {
+            vigentes.put(operacion.idOperacion(), operacion);
+        }
+        return vigentes;
+    }
+
+    private EstadoCartera estadoCartera(String estadoSalud) {
         return switch (estadoSalud) {
             case "AL_DIA", "REGULARIZADO" -> EstadoCartera.POR_VENCER;
             case "EN_MORA" -> EstadoCartera.VENCIDA;
             case "EN_LITIGIO" -> EstadoCartera.EN_LITIGIO;
             case "CASTIGADO" -> EstadoCartera.CASTIGADA;
-            default -> actual;
+            default -> null;
         };
-    }
-
-    private Map<Integer, Operacion> operacionesVigentes(String usuario) {
-        return conUsuario(cartera, usuario).listarOperacionesVigentes(PeticionListarOperacionesVigentes.getDefaultInstance())
-                .getOperacionesList().stream()
-                .collect(Collectors.toMap(Operacion::getIdOperacion, Function.identity(), (primera, segunda) -> primera,
-                        LinkedHashMap::new));
     }
 
     private BigDecimal monto(String valor) {
         return valor == null || valor.isBlank() ? BigDecimal.ZERO : new BigDecimal(valor);
     }
 
-    private <T extends AbstractStub<T>> T conUsuario(T stub, String usuario) {
+    private SaludCrediticiaGrpcGrpc.SaludCrediticiaGrpcBlockingStub conUsuario(String usuario) {
         Metadata cabeceras = new Metadata();
         cabeceras.put(CABECERA_IDENTIFICACION, usuario);
         cabeceras.put(CABECERA_ROL, "ANALISTA");
         return stub.withInterceptors(MetadataUtils.newAttachHeadersInterceptor(cabeceras))
                 .withDeadlineAfter(PLAZO_SEGUNDOS, TimeUnit.SECONDS);
+    }
+
+    private record OperacionEnMora(OperacionCartera operacion, List<CuotaVencidaCartera> cuotas, int diasMora) {
     }
 }

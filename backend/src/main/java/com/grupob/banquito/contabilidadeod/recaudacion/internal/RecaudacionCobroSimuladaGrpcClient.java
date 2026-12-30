@@ -11,6 +11,6 @@ public class RecaudacionCobroSimuladaGrpcClient implements ConsultaRecaudacionCo
 
     @Override
     public ResultadoRecaudacion ejecutarRecaudacion(LocalDate fecha, String usuario) {
-        return new ResultadoRecaudacion(0, 0, 0, BigDecimal.ZERO, BigDecimal.ZERO);
+        return new ResultadoRecaudacion("", "SIN_ARCHIVO", "", 0, 0, 0, BigDecimal.ZERO);
     }
 }
